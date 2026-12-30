@@ -5,6 +5,10 @@ version: '3'
 vars:
   APP_NAME:
     sh: '{{ if eq OS "windows" }}echo ginit.exe{{ else }}echo ginit{{ end }}'
+  # Version stamped into the binary. On a GitHub tag build use the tag name;
+  # everywhere else (local builds, branch/manual CI runs) ask git.
+  GIT_TAG:
+    sh: '{{ if eq .GITHUB_REF_TYPE "tag" }}echo {{.GITHUB_REF_NAME}}{{ else }}git describe --tags --always --dirty{{ end }}'
   PUBLISH_DIR: publish
   DOCS_DIR: docs
 
@@ -18,7 +22,7 @@ tasks:
     desc: Build application
     cmds:
       - echo "Building {{.APP_NAME}}..."
-      - go build -o {{.PUBLISH_DIR}}/{{.APP_NAME}} main.go
+      - go build -ldflags "-X github.com/stefanjarina/ginit/cmd.GitTag={{.GIT_TAG}}" -o {{.PUBLISH_DIR}}/{{.APP_NAME}} main.go
 
   runb:
     desc: Build and run application
@@ -41,45 +45,54 @@ tasks:
         vars:
           GOOS: windows
           GOARCH: amd64
-          OUTPUT: '{{.PUBLISH_DIR}}/{{.APP_NAME}}-windows-x64.exe'
+          OUTPUT: '{{.PUBLISH_DIR}}/ginit-windows-x64.exe'
       - echo "Building for 'windows/arm64'..."
       - task: build-platform
         vars:
           GOOS: windows
           GOARCH: arm64
-          OUTPUT: '{{.PUBLISH_DIR}}/{{.APP_NAME}}-windows-arm64.exe'
+          OUTPUT: '{{.PUBLISH_DIR}}/ginit-windows-arm64.exe'
       - echo "Building for 'linux/amd64'..."
       - task: build-platform
         vars:
           GOOS: linux
           GOARCH: amd64
-          OUTPUT: '{{.PUBLISH_DIR}}/{{.APP_NAME}}-linux-x64'
+          OUTPUT: '{{.PUBLISH_DIR}}/ginit-linux-x64'
       - echo "Building for 'linux/arm64'..."
       - task: build-platform
         vars:
           GOOS: linux
           GOARCH: arm64
-          OUTPUT: '{{.PUBLISH_DIR}}/{{.APP_NAME}}-linux-arm64'
+          OUTPUT: '{{.PUBLISH_DIR}}/ginit-linux-arm64'
       - echo "Building for 'darwin/amd64'..."
       - task: build-platform
         vars:
           GOOS: darwin
           GOARCH: amd64
-          OUTPUT: '{{.PUBLISH_DIR}}/{{.APP_NAME}}-darwin-x64'
+          OUTPUT: '{{.PUBLISH_DIR}}/ginit-darwin-x64'
       - echo "Building for 'darwin/arm64'..."
       - task: build-platform
         vars:
           GOOS: darwin
           GOARCH: arm64
-          OUTPUT: '{{.PUBLISH_DIR}}/{{.APP_NAME}}-darwin-arm64'
+          OUTPUT: '{{.PUBLISH_DIR}}/ginit-darwin-arm64'
+      - echo "Generating checksums..."
+      - cd {{.PUBLISH_DIR}} && rm -f checksums.txt && sha256sum ginit-* > checksums.txt
 
   build-platform:
     internal: true
     cmds:
-      - go build -ldflags "-s -w -X github.com/stefanjarina/{{.APP_NAME}}/cmd.GitTag=$GITHUB_REF_NAME" -o {{.OUTPUT}} main.go
+      - go build -ldflags "-s -w -X github.com/stefanjarina/ginit/cmd.GitTag={{.GIT_TAG}}" -o {{.OUTPUT}} main.go
     env:
       GOOS: '{{.GOOS}}'
       GOARCH: '{{.GOARCH}}'
+      CGO_ENABLED: '0'
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - echo "Running go vet..."
+      - go vet ./...
 
   test:
     desc: Test the application
@@ -120,6 +133,7 @@ tasks:
       - echo "Running smoke tests..."
       - '{{.PUBLISH_DIR}}/{{.APP_NAME}} --config ginit.yml --help'
       - '{{.PUBLISH_DIR}}/{{.APP_NAME}} --config ginit.yml --version'
+      - '{{.PUBLISH_DIR}}/{{.APP_NAME}} version'
       - '{{.PUBLISH_DIR}}/{{.APP_NAME}} --config ginit.yml gitignore --help'
       - '{{.PUBLISH_DIR}}/{{.APP_NAME}} --config ginit.yml config set github testKey testValue'
       - '{{.PUBLISH_DIR}}/{{.APP_NAME}} --config ginit.yml config get github testKey'
