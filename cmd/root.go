@@ -20,11 +20,9 @@ var (
 	noColor       bool
 )
 
-var GitTag string = "0.0.1"
-
 var rootCmd = &cobra.Command{
 	Use:     "ginit",
-	Version: GitTag,
+	Version: Version(),
 	Short:   "Custom GIT repository initializer",
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		console.Verbose = verbose
@@ -50,9 +48,11 @@ func addSubCommands() {
 	rootCmd.AddCommand(initcmd.InitCmd)
 	rootCmd.AddCommand(configcmd.ConfigCmd)
 	rootCmd.AddCommand(gitignorecmd.GitignoreCmd)
+	rootCmd.AddCommand(versionCmd)
 }
 
 func init() {
+	rootCmd.SetVersionTemplate("ginit {{.Version}}\n")
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.config/ginit/ginit.yaml)")
 	rootCmd.PersistentFlags().BoolVar(&accessibility, "accessibility", false, "Enable accessibility features")
 	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "Enable verbose output (full error chains)")
