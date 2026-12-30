@@ -28,9 +28,28 @@ var rootCmd = &cobra.Command{
 		console.Verbose = verbose
 		console.NoColor = noColor
 		console.Accessible = accessibility
+		if isCompletionCommand(cmd) {
+			return nil
+		}
 		return initConfig()
 	},
 	Long: ``,
+}
+
+// isCompletionCommand reports whether cmd is cobra's `completion` (or one of
+// its shells) or the hidden command behind it. They need no config, and their
+// stdout is read by the shell, so nothing else may be printed there.
+func isCompletionCommand(cmd *cobra.Command) bool {
+	for c := cmd; c != nil; c = c.Parent() {
+		if c.Parent() != cmd.Root() {
+			continue
+		}
+		switch c.Name() {
+		case "completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
+			return true
+		}
+	}
+	return false
 }
 
 func Execute() {
